@@ -98,7 +98,7 @@
 
   function homeHtml(d) {
     if (!d.count) return '<div class="card msg">В этом месяце пока нет проверенных звонков.</div>';
-    var h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="sub">Средний результат за месяц</div>' +
+    var h = dayCard(d.daily, 'Мой день') + signalsCard(d.signals, false) + '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="sub">Средний результат за месяц</div>' +
       '<div class="big ' + cls(d.avg) + '" id="bigv">' + fmt(d.avg) + '%</div><div class="sub">' + d.count + ' звонков · цель 60%</div></div>' +
       (d.delta != null ? '<span class="pill ' + (d.delta >= 0 ? 'good' : 'bad') + '">' + (d.delta >= 0 ? '▲ +' : '▼ ') + fmt(Math.abs(d.delta)) + ' за неделю</span>' : '') + '</div>';
     h += '<div class="chart" id="chart"><div class="goal" style="bottom:78px" aria-hidden="true"></div><div class="cols">';
@@ -117,9 +117,11 @@
       d.stages.forEach(function (s) { h += '<div class="stg"><span class="n">' + esc(s.name) + '</span><span class="track"><i data-w="' + s.pct + '" style="background:' + col(s.pct) + '"></i></span><span class="v ' + cls(s.pct) + '">' + s.pct + '%</span></div>'; });
       h += '</div>';
     }
-    if (d.top.length) {
-      h += '<div class="card" style="padding-bottom:6px"><h2>Что сейчас важнее всего</h2>';
-      d.top.forEach(function (t, i) {
+    var sgN = (d.signals || []).map(function (x) { return x.name; });
+    var top = d.top.filter(function (t) { return sgN.indexOf(t.name) < 0; });
+    if (top.length) {
+      h += '<div class="card" style="padding-bottom:6px"><h2>Ещё стоит подтянуть</h2>';
+      top.forEach(function (t, i) {
         var p = t.all ? Math.round(t.done / t.all * 100) : 0;
         h += '<details class="pri"><summary><span class="num">' + (i + 1) + '</span><span class="grow"><div style="font-size:14px;font-weight:550">' + esc(t.name) + '</div><div class="mini"><i style="width:' + Math.max(3, p) + '%"></i></div></span>' +
           '<span class="pv"><b class="bad">' + p + '%</b><small>' + t.done + ' из ' + t.all + '</small></span><span class="chev" aria-hidden="true">›</span></summary>' +
@@ -186,6 +188,7 @@
     if (S.tab === 'team') {
       h += '<div class="kpi"><div><span class="sub">Средний</span><b class="' + (d.avg != null ? cls(d.avg) : '') + '">' + (d.avg != null ? fmt(d.avg) + '%' : '—') + '</b></div><div><span class="sub">Звонков</span><b>' + d.count + '</b></div>' +
         '<div><span class="sub">Разборы</span><b class="' + (d.fbOpen < d.fbAll ? 'bad' : 'good') + '">' + d.fbOpen + '/' + d.fbAll + '</b></div></div>';
+      h += dayCard(d.daily, 'Команда по дням');
       h += '<div class="card" style="padding:6px 16px"><h2 style="margin:12px 0 4px">Менеджеры</h2>';
       d.managers.forEach(function (x, i) {
         var miss = x.fbAll - x.fbOpen;
@@ -193,7 +196,7 @@
           (x.delta != null ? '<span class="' + (x.delta >= 0 ? 'good' : 'bad') + '" style="font-size:13px;font-weight:650">' + (x.delta >= 0 ? '▲ ' : '▼ ') + fmt(Math.abs(x.delta)) + '</span>' : '') +
           '<span class="' + (x.avg != null ? cls(x.avg) : '') + '" style="width:58px;text-align:right;font-weight:750">' + (x.avg != null ? fmt(x.avg) + '%' : '—') + '</span></div>' +
           '<div class="track" style="margin:8px 0 6px"><i data-w="' + (x.avg || 0) + '" style="background:' + (x.avg != null ? col(x.avg) : 'transparent') + '"></i></div>' +
-          '<div class="sub" style="font-size:12px">' + x.count + ' зв. · ' + (x.fbAll ? (miss ? '<span class="bad">не открыто ' + miss + ' из ' + x.fbAll + '</span>' : '<span class="good">разборы открыты ' + x.fbOpen + '/' + x.fbAll + ' ✓</span>') : 'разборов нет') + '</div></button>';
+          mgrDayLine(x) + '<div class="sub" style="font-size:12px">' + x.count + ' зв. · ' + (x.fbAll ? (miss ? '<span class="bad">не открыто ' + miss + ' из ' + x.fbAll + '</span>' : '<span class="good">разборы открыты ' + x.fbOpen + '/' + x.fbAll + ' ✓</span>') : 'разборов нет') + '</div></button>';
       });
       h += '</div>';
       if (d.top.length) {
@@ -250,6 +253,62 @@
     });
     return h;
   }
+
+  // ---------- день к дню и сигналы ----------
+  function dayLabel(dl) { return dl.mode === 'calendar' ? ['Сегодня', 'вчера'] : [dl.today.date, dl.yesterday ? dl.yesterday.date : '']; }
+  function dayCard(dl, title) {
+    if (!dl || !dl.today) return '';
+    var lb = dayLabel(dl), t = dl.today, y = dl.yesterday;
+    var h = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="sub">' + esc(title) + ' · ' + esc(lb[0]) + '</div>' +
+      '<div class="big ' + cls(t.avg) + '" style="font-size:36px">' + fmt(t.avg) + '%</div><div class="sub">' + t.n + ' ' + plural(t.n, 'звонок', 'звонка', 'звонков') +
+      (y ? '<br>' + esc(lb[1]) + ' было ' + fmt(y.avg) + '%' : '') + '</div></div>';
+    if (dl.delta != null) {
+      var up = dl.delta >= 0, same = Math.abs(dl.delta) < 1;
+      h += '<div style="text-align:right"><span class="pill ' + (same ? '' : up ? 'good' : 'bad') + '" style="' + (same ? 'background:var(--track)' : '') + '">' + (same ? '= как ' : up ? '▲ +' + fmt(dl.delta) + ' к ' : '▼ ' + fmt(Math.abs(dl.delta)) + ' к ') + esc(lb[1]) + '</span>' +
+        '<div class="sub" style="font-size:12px;margin-top:6px">' + (same ? 'стабильно' : up ? 'лучше 👍' : 'хуже') + '</div></div>';
+    }
+    h += '</div>';
+    if (dl.days && dl.days.length >= 2) h += lineChart(dl.days);
+    if (dl.mode !== 'calendar') h += '<div class="sub" style="font-size:12px;margin-top:6px">Сегодня проверенных звонков ещё нет — сравниваю два последних дня со звонками.</div>';
+    return h + '</div>';
+  }
+  function lineChart(days) {
+    var W = 320, H = 96, pad = 14, n = days.length;
+    var vals = days.map(function (x) { return x.avg; }), lo = Math.min.apply(null, vals.concat([60])) - 6, hi = Math.max.apply(null, vals.concat([60])) + 6;
+    var X = function (i) { return n === 1 ? W / 2 : pad + i * (W - pad * 2) / (n - 1); }, Y = function (v) { return 8 + (hi - v) / (hi - lo) * (H - 26); };
+    var pts = days.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.avg).toFixed(1); }).join(' ');
+    var area = 'M' + X(0).toFixed(1) + ',' + (H - 18) + ' L' + pts.split(' ').join(' L') + ' L' + X(n - 1).toFixed(1) + ',' + (H - 18) + ' Z';
+    var h = '<svg class="line" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Средний результат по дням">' +
+      '<line x1="0" x2="' + W + '" y1="' + Y(60).toFixed(1) + '" y2="' + Y(60).toFixed(1) + '" class="g60"/>' +
+      '<path d="' + area + '" class="area"/><polyline points="' + pts + '" class="ln"/>';
+    days.forEach(function (x, i) {
+      var last = i === n - 1;
+      h += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(x.avg).toFixed(1) + '" r="' + (last ? 4.5 : 3) + '" style="fill:' + col(x.avg) + '"/>' +
+        '<text x="' + X(i).toFixed(1) + '" y="' + (Y(x.avg) - 8).toFixed(1) + '" class="pv' + (last ? ' last' : '') + '">' + Math.round(x.avg) + '</text>' +
+        '<text x="' + X(i).toFixed(1) + '" y="' + (H - 3) + '" class="dt">' + esc(x.date) + '</text>';
+    });
+    return h + '</svg>';
+  }
+  function signalsCard(sg, compact) {
+    if (!sg || !sg.length) return '';
+    var h = '<div class="card sig"><h2>⚠️ Обратите внимание</h2><div class="sub" style="font-size:12px;margin:-4px 0 6px">Эти ошибки повторяются в последних звонках</div>';
+    sg.forEach(function (x) {
+      var why = x.streak >= 3 ? 'не было ' + x.streak + ' ' + plural(x.streak, 'звонок', 'звонка', 'звонков') + ' подряд' : 'пропущено в ' + x.miss + ' из ' + x.of + ' последних звонков';
+      h += '<div class="sgi ' + x.level + '"><span class="sgd" aria-hidden="true"></span><div class="grow"><div style="font-size:14px;font-weight:650">' + esc(x.name) + '</div><div class="sub" style="font-size:12px">' + why + ' · −' + x.w + ' баллов каждый раз</div>' +
+        (compact ? '' : '<div class="sgt">💡 ' + esc(x.tip) + '</div>') + '</div></div>';
+    });
+    return h + '</div>';
+  }
+  function mgrDayLine(x) {
+    var parts = [];
+    if (x.today) {
+      var dlt = x.today && x.yesterday ? Math.round((x.today.avg - x.yesterday.avg) * 10) / 10 : null;
+      parts.push(esc(x.today.date) + ': <b class="' + cls(x.today.avg) + '">' + fmt(x.today.avg) + '%</b>' + (dlt != null ? ' <span class="' + (dlt >= 0 ? 'good' : 'bad') + '">' + (dlt >= 0 ? '▲' : '▼') + fmt(Math.abs(dlt)) + '</span> к ' + esc(x.yesterday.date) : ''));
+    }
+    if (x.signals) parts.push('<span class="bad">⚠ ' + x.signals + ' ' + plural(x.signals, 'сигнал', 'сигнала', 'сигналов') + '</span>');
+    return parts.length ? '<div class="sub" style="font-size:12px;margin-bottom:3px">' + parts.join(' · ') + '</div>' : '';
+  }
+  function plural(n, a, b, c) { var m = Math.abs(n) % 100, k = m % 10; if (m > 10 && m < 20) return c; if (k === 1) return a; if (k >= 2 && k <= 4) return b; return c; }
 
   // ---------- разбор звонка ----------
   function openFb(id, asName, ret) {

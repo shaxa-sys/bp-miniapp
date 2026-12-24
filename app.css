@@ -85,3 +85,12 @@ button:active{transform:scale(.98)}
 .empty{text-align:center;padding:36px 16px}.empty .emo{font-size:44px;margin-bottom:8px}
 .fsb{width:40px;height:40px;border:0;border-radius:12px;background:color-mix(in srgb,var(--hint) 12%,transparent);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
 .fsb svg{width:20px;height:20px}
+svg.line{width:100%;height:auto;margin-top:12px;overflow:visible}
+svg.line .g60{stroke:color-mix(in srgb,var(--hint) 45%,transparent);stroke-dasharray:4 4;stroke-width:1}
+svg.line .area{fill:color-mix(in srgb,var(--btn) 10%,transparent)}svg.line .ln{fill:none;stroke:var(--btn);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+svg.line .pv{font-size:10px;font-weight:700;text-anchor:middle;fill:var(--hint)}svg.line .pv.last{fill:var(--text);font-size:11px}
+svg.line .dt{font-size:9px;text-anchor:middle;fill:var(--hint)}
+.sig h2{margin-bottom:8px}.sgi{display:flex;gap:12px;padding:11px 12px;border-radius:14px;margin-top:8px;background:color-mix(in srgb,var(--mid) 11%,transparent)}
+.sgi.high{background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.sgd{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:var(--mid)}.sgi.high .sgd{background:var(--bad);animation:pulse 1.8s ease-in-out infinite}
+.sgt{font-size:13px;margin-top:6px;line-height:1.4}
