@@ -9,6 +9,7 @@
   var ICON = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
     fb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+    cmp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     sig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
     calls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
     team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 4 6"/></svg>'
@@ -72,7 +73,7 @@
     if (S.fbDone && tg && tg.MainButton) { tg.MainButton.offClick(S.fbDone); tg.MainButton.hide(); S.fbDone = null; }
     show(skel());
     api({ api: 'home', as: S.as }).then(function (d) {
-      if (d.team) { S.team = d; S.boss = true; S.home = null; if (['team', 'unread'].indexOf(S.tab) < 0) S.tab = 'team'; }
+      if (d.team) { S.team = d; S.boss = true; S.home = null; if (['team', 'cmp', 'unread'].indexOf(S.tab) < 0) S.tab = 'team'; }
       else { S.home = d; S.boss = !!d.canPick; if (['home', 'fb', 'sig'].indexOf(S.tab) < 0) S.tab = 'home'; }
       render();
     }).catch(function (e) { fail(e.message || 'Не удалось загрузить данные'); });
@@ -196,6 +197,7 @@
 
   // ---------- команда (владелец / РОП) ----------
   function renderTeam() {
+    if (window.BPT && S.team.raw) return window.BPT.render();
     var d = S.team, h = '<div class="top"><div class="av">' + (d.role === 'rop' ? 'Р' : '★') + '</div><div class="grow"><h1>Команда</h1><div class="sub">Качество звонков</div></div>' + fsBtn() + '</div><div class="wrap">';
     if (S.tab === 'team') {
       h += '<div class="kpi"><div><span class="sub">Средний</span><b class="' + (d.avg != null ? cls(d.avg) : '') + '">' + (d.avg != null ? fmt(d.avg) + '%' : '—') + '</b></div><div><span class="sub">Звонков</span><b>' + d.count + '</b></div>' +
@@ -224,6 +226,10 @@
     setBack(null);
     requestAnimationFrame(function () { requestAnimationFrame(function () { Array.prototype.forEach.call(document.querySelectorAll('.track i'), function (x) { x.style.width = x.getAttribute('data-w') + '%'; }); }); });
     Array.prototype.forEach.call(document.querySelectorAll('.mg'), function (b) { b.onclick = function () { haptic('light'); S.as = b.getAttribute('data-m'); S.tab = 'home'; load(); }; });
+    bindUnread();
+  }
+  function bindUnread() {
+    requestAnimationFrame(function () { requestAnimationFrame(function () { Array.prototype.forEach.call(document.querySelectorAll('.track i[data-w]'), function (x) { x.style.width = x.getAttribute('data-w') + '%'; }); }); });
     Array.prototype.forEach.call(document.querySelectorAll('.uitem'), function (b) { b.onclick = function () { haptic('light'); openFb(b.getAttribute('data-id'), b.getAttribute('data-m'), function () { S.tab = 'unread'; render(); }); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.more'), function (b) { b.onclick = function () { haptic('sel'); var g = b.getAttribute('data-g'); Array.prototype.forEach.call(document.querySelectorAll('.uitem[data-g="' + g + '"]'), function (x) { x.hidden = false; }); b.remove(); }; });
     Array.prototype.forEach.call(document.querySelectorAll('.nudge'), function (b) { b.onclick = function () {
@@ -368,6 +374,10 @@
       } else { var ok = $('ok'); if (ok) ok.onclick = back; }
     }).catch(function (e) { fail(e.message || 'Не удалось открыть разбор'); });
   }
+
+  window.BP = { S: S, tg: tg, api: api, esc: esc, fmt: fmt, cls: cls, col: col, haptic: haptic, show: show, nav: nav, navOff: navOff,
+    setBack: function (fn) { setBack(fn); }, openFb: openFb, alertMsg: alertMsg, unreadHtml: unreadHtml, bindUnread: bindUnread, fsBtn: fsBtn,
+    load: function () { load(); }, plural: plural, render: function () { render(); } };
 
   // ---------- старт ----------
   if (tg) {
