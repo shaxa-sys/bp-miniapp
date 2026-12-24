@@ -27,7 +27,7 @@
   function heat(p) { return p == null ? 'var(--track)' : 'hsl(' + Math.round(8 + p * 1.32) + ' 62% ' + (p >= 50 && p < 75 ? 40 : 44) + '%)'; }
   function dpill(v, suf) {
     if (v == null) return '';
-    if (Math.abs(v) < 0.5) return '<span class="dp eq">= ' + (suf || '') + '</span>';
+    if (Math.abs(v) < 0.05) return '<span class="dp eq">= ' + (suf || '') + '</span>';
     return '<span class="dp ' + (v > 0 ? 'up' : 'dn') + '">' + (v > 0 ? '▲ ' : '▼ ') + fmt(Math.abs(r1(v))) + (suf || '') + '</span>';
   }
 
@@ -128,7 +128,7 @@
 
   // ---------- ОБЗОР ----------
   function overHtml(D) {
-    var t = D.team, tp = D.teamPrev, h = perSeg();
+    var t = D.team, tp = D.teamPrev, h = dayHtml(D) + perSeg();
     var fbA = S.team.fbAll, fbO = S.team.fbOpen;
     h += '<div class="kpis">' +
       kpi('Средний балл', t.avg != null ? '<b class="' + cls(t.avg) + '" data-cu="' + t.avg + '" data-suf="%">' + fmt(t.avg) + '%</b>' : '<b>—</b>', D.prev ? (t.n && tp.n ? dpill(t.avg - tp.avg) + ' <span class="sub">было ' + fmt(tp.avg) + '%</span>' : '<span class="sub">нет данных для сравнения</span>') : '<span class="sub">за всё время</span>') +
@@ -147,6 +147,51 @@
       h += '</div>';
     }
     return h;
+  }
+  // ---------- итоги дня ----------
+  function dayKeys(cs) { var o = {}; cs.forEach(function (c) { o[c.d] = 1; }); return Object.keys(o).sort(); }
+  function prevDay(cs, k) { var ks = dayKeys(cs.filter(function (c) { return c.d < k; })); return ks.length ? ks[ks.length - 1] : null; }
+  function onDay(cs, k) { return cs.filter(function (c) { return c.d === k; }); }
+  function dayName(k) { var t = R.today, y = dk(addD(pk(t), -1)); return k === t ? 'Сегодня' : k === y ? 'Вчера' : dd(k); }
+  function dayHtml(D) {
+    var ks = dayKeys(R.calls);
+    if (!ks.length) return '';
+    if (!T.day || ks.indexOf(T.day) < 0) T.day = ks[ks.length - 1];
+    var k = T.day, i = ks.indexOf(k), cur = onDay(R.calls, k), pk0 = prevDay(R.calls, k), prv = pk0 ? onDay(R.calls, pk0) : [];
+    var st = stat(cur), sp = stat(prv), dl = sp.n ? r1(st.avg - sp.avg) : null;
+    var h = '<div class="card dayc" id="dayc"><div class="hh"><button class="dnav" data-dn="-1"' + (i ? '' : ' disabled') + ' aria-label="Предыдущий день">‹</button><div class="grow" style="text-align:center"><h2>Итоги дня · ' + dayName(k) + (dayName(k) !== dd(k) ? ' <span class="sub">' + dd(k) + '</span>' : '') + '</h2>' +
+      (k !== R.today && i === ks.length - 1 ? '<div class="sub" style="font-size:11.5px">сегодня проверенных звонков ещё нет</div>' : '') + '</div><button class="dnav" data-dn="1"' + (i < ks.length - 1 ? '' : ' disabled') + ' aria-label="Следующий день">›</button></div>';
+    h += '<div class="dtop"><div><span class="sub">Команда</span><b class="' + cls(st.avg) + '">' + fmt(st.avg) + '%</b><span class="sub">' + st.n + ' ' + pl(st.n, 'звонок', 'звонка', 'звонков') + '</span></div>' +
+      '<div class="dcmp">' + (dl != null ? '<span class="dbig ' + (Math.abs(dl) < 0.05 ? 'eq' : dl > 0 ? 'up' : 'dn') + '">' + (Math.abs(dl) < 0.05 ? '=' : (dl > 0 ? '▲ +' : '▼ −') + fmt(Math.abs(dl))) + '</span><span class="sub">' + (Math.abs(dl) < 0.05 ? 'как' : dl > 0 ? 'лучше, чем' : 'хуже, чем') + ' ' + dd(pk0) + ' (' + fmt(sp.avg) + '%)</span>' : '<span class="sub">не с чем сравнить</span>') + '</div></div>';
+    var rows = D.mg.map(function (m) {
+      var mc = onDay(m.all, k), p = prevDay(m.all, k), mp = p ? onDay(m.all, p) : [], a = stat(mc), b = stat(mp);
+      return { m: m, a: a, b: b, p: p, d: a.n && b.n ? r1(a.avg - b.avg) : null };
+    }).sort(function (x, y) { if (!x.a.n !== !y.a.n) return x.a.n ? -1 : 1; return (y.a.avg || 0) - (x.a.avg || 0); });
+    rows.forEach(function (r) {
+      var m = r.m;
+      if (!r.a.n) { h += '<button class="drow dim" data-m="' + esc(m.name) + '"><i class="cdot" style="background:' + m.color + '"></i><span class="grow">' + esc(m.name) + '</span><span class="sub">нет звонков</span></button>'; return; }
+      h += '<button class="drow" data-m="' + esc(m.name) + '"><i class="cdot" style="background:' + m.color + '"></i><span class="grow"><span class="nm">' + esc(m.name) + '</span><span class="sub">' + r.a.n + ' зв.' + (r.p ? ' · ' + dd(r.p) + ': ' + fmt(r.b.avg) + '%' : ' · первый день') + '</span></span>' +
+        '<span class="dbar"><i style="width:' + r.a.avg + '%;background:' + col(r.a.avg) + '"></i><b style="left:' + GOAL + '%"></b></span><b class="dv ' + cls(r.a.avg) + '">' + fmt(r.a.avg) + '%</b><span class="dd2">' + (r.d != null ? dpill(r.d) : '') + '</span></button>';
+    });
+    var up = rows.filter(function (r) { return r.d != null && r.d > 0; }).length, dn = rows.filter(function (r) { return r.d != null && r.d < 0; }).length;
+    if (up || dn) h += '<div class="sub cnote">К своему прошлому рабочему дню: ' + (up ? '<span class="good">▲ лучше — ' + up + '</span>' : '') + (up && dn ? ' · ' : '') + (dn ? '<span class="bad">▼ хуже — ' + dn + '</span>' : '') + '. Стрелками ‹ › листайте дни.</div>';
+    return h + '</div>';
+  }
+  function bindDay(D) {
+    var c = $('dayc'); if (!c) return;
+    on('.dnav', function (b) { var ks = dayKeys(R.calls), i = ks.indexOf(T.day) + (+b.getAttribute('data-dn')); if (i < 0 || i >= ks.length) return; T.day = ks[i]; B.haptic('sel'); c.outerHTML = dayHtml(D); bindDay(D); var n = $('dayc'); n.classList.add(+b.getAttribute('data-dn') > 0 ? 'pg-in' : 'pg-back'); }, c);
+    on('.drow', function (b) { go({ t: 'mgr', name: b.getAttribute('data-m') }); }, c);
+  }
+  function mgrDays(m) {
+    var ks = dayKeys(m.all).slice(-10).reverse();
+    if (!ks.length) return '';
+    var h = '<div class="card"><h2>По дням</h2><div class="sub" style="margin:-6px 0 6px;font-size:12px">Каждый рабочий день против предыдущего</div>';
+    ks.forEach(function (k) {
+      var a = stat(onDay(m.all, k)), p = prevDay(m.all, k), b = p ? stat(onDay(m.all, p)) : null, d = b ? r1(a.avg - b.avg) : null;
+      h += '<div class="drow st"><span class="grow"><span class="nm">' + dayName(k) + (dayName(k) !== dd(k) ? ' <span class="sub">' + dd(k) + '</span>' : '') + '</span><span class="sub">' + a.n + ' зв. · лучший ' + Math.round(Math.max.apply(null, onDay(m.all, k).map(function (c) { return c.p; }))) + '%</span></span>' +
+        '<span class="dbar"><i style="width:' + a.avg + '%;background:' + col(a.avg) + '"></i><b style="left:' + GOAL + '%"></b></span><b class="dv ' + cls(a.avg) + '">' + fmt(a.avg) + '%</b><span class="dd2">' + (d != null ? dpill(d) : '<span class="sub" style="font-size:11px">старт</span>') + '</span></div>';
+    });
+    return h + '</div>';
   }
   function uniqDays(cs) { var o = {}; cs.forEach(function (c) { o[c.d] = 1; }); return Object.keys(o).length; }
   function kpi(t, v, s) { return '<div class="kp"><span class="sub">' + t + '</span>' + v + '<div class="ks">' + s + '</div></div>'; }
@@ -391,6 +436,7 @@
         tip: function (i) { var c = cs[i]; return '<b>' + dd(c.d) + ' · <span class="' + cls(c.p) + '">' + fmt(c.p) + '%</span></b><div class="sub">' + esc(c.ph) + '</div><div class="sub">среднее за 3 звонка: ' + fmt(roll[i]) + '%</div><div class="tap">нажмите ещё раз — открыть звонок</div>'; },
         onTap: function (i) { go({ t: 'call', id: cs[i].id }); } }) +
         '<div class="sub cnote">Точки — звонки, толстая линия — среднее за 3 звонка, пунктир — команда.</div></div>';
+      h += mgrDays(m);
       // этапы vs команда
       var ms = stages(cs), ts = stages(D.cs);
       h += '<div class="card"><h2>Этапы против команды</h2>';
@@ -560,7 +606,7 @@
   }
   function on(sel, fn, root) { qa(sel, root).forEach(function (b) { b.addEventListener('click', function (e) { fn(b, e); }); }); }
   function bind(D) {
-    animBars(document); countUp(); bindCharts(document);
+    animBars(document); countUp(); bindCharts(document); bindDay(D);
     var rf = $('rfb'); if (rf) rf.onclick = function () { B.haptic('light'); rf.classList.add('spin'); B.load(); };
     on('#per button', function (b) { if (T.per === b.getAttribute('data-p')) return; T.per = b.getAttribute('data-p'); lsSet('bp_per', T.per); B.haptic('sel'); var y = window.scrollY; render(); window.scrollTo(0, y); });
     on('#trm button', function (b) { T.trend = b.getAttribute('data-v'); B.haptic('sel'); qa('#trm button').forEach(function (x) { x.classList.toggle('on', x === b); }); $('trend').innerHTML = trendHtml(D); bindTrend(D); });
