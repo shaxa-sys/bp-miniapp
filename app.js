@@ -312,7 +312,7 @@
     if (S.boss) {
       var live = d.signals || [];
       h += live.length ? signalsCard(live, false, 'Сейчас повторяется в последних звонках ' + d.name) : '<div class="card empty"><div class="emo">👏</div><h2>Повторяющихся ошибок нет</h2><div class="sub">В последних 5 звонках всё в порядке</div></div>';
-      if (live.length) h += '<button class="nudge" id="sigsend">📤 Отправить ' + esc(d.name) + '</button>';
+      if (live.length) h += '<button class="nudge" id="sigsend">📤 Отправить сигналы</button>';
       h += '<div class="sub" style="font-size:12px;text-align:center;margin:10px 0 4px">' + (sent ? 'Последний раз отправлено ' + esc(sent.date) + (sent.by ? ' · ' + esc(sent.by) : '') : 'Ещё не отправляли') + '</div>';
       return h;
     }
