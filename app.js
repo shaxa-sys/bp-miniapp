@@ -9,6 +9,7 @@
   var ICON = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
     fb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+    sig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
     calls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
     team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7"/><path d="M18 14a6 6 0 0 1 4 6"/></svg>'
   };
@@ -72,7 +73,7 @@
     show(skel());
     api({ api: 'home', as: S.as }).then(function (d) {
       if (d.team) { S.team = d; S.boss = true; S.home = null; if (['team', 'unread'].indexOf(S.tab) < 0) S.tab = 'team'; }
-      else { S.home = d; S.boss = !!d.canPick; if (['home', 'fb', 'calls'].indexOf(S.tab) < 0) S.tab = 'home'; }
+      else { S.home = d; S.boss = !!d.canPick; if (['home', 'fb', 'sig'].indexOf(S.tab) < 0) S.tab = 'home'; }
       render();
     }).catch(function (e) { fail(e.message || 'Не удалось загрузить данные'); });
   }
@@ -87,9 +88,20 @@
     var d = S.home, h = head(d) + '<div class="wrap">';
     if (S.tab === 'home') h += homeHtml(d);
     else if (S.tab === 'fb') h += fbListHtml(d);
-    else h += callsHtml(d);
+    else h += sigHtml(d);
     show(h + '</div>');
-    nav([['home', 'home', 'Главная'], ['fb', 'fb', 'Разборы', d.unread || ''], ['calls', 'calls', 'Звонки']]);
+    var sgN = d.sentSig && d.sentSig.list ? d.sentSig.list.length : 0;
+    nav([['home', 'home', 'Главная'], ['fb', 'fb', 'Разборы', d.unread || ''], ['sig', 'sig', 'Сигналы', S.boss ? (d.signals || []).length || '' : sgN || '']]);
+    var gs = $('gosig'); if (gs) gs.onclick = function () { haptic('light'); S.tab = 'sig'; render(); };
+    var ss = $('sigsend'); if (ss) ss.onclick = function () {
+      if (ss.disabled) return; ss.disabled = true; ss.innerHTML = 'Отправляю…'; haptic('medium');
+      api({ api: 'sig', name: d.name }).then(function (r) {
+        if (r.rec) d.sentSig = r.rec;
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+        render();
+        var b = $('sigsend'); if (b) { b.innerHTML = r.none ? 'Повторяющихся ошибок нет ✓' : '✓ Отправлено менеджеру'; b.classList.add('done'); b.disabled = true; }
+      }).catch(function (e) { ss.disabled = false; ss.innerHTML = '📤 Отправить сигналы'; alertMsg(e.message); });
+    };
     setBack(S.boss ? function () { S.as = ''; S.home = null; S.tab = 'team'; if (S.team) render(); else load(); } : null);
     var g = $('gofb'); if (g) g.onclick = function () { haptic('light'); S.tab = 'fb'; render(); };
     Array.prototype.forEach.call(document.querySelectorAll('.li[data-id]'), function (b) { b.onclick = function () { haptic('light'); openFb(b.getAttribute('data-id')); }; });
@@ -98,7 +110,7 @@
 
   function homeHtml(d) {
     if (!d.count) return '<div class="card msg">В этом месяце пока нет проверенных звонков.</div>';
-    var h = dayCard(d.daily, 'Мой день') + signalsCard(d.signals, false) + '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="sub">Средний результат за месяц</div>' +
+    var h = dayCard(d.daily, 'Мой день') + sigBanner(d) + '<div class="card"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px"><div><div class="sub">Средний результат за месяц</div>' +
       '<div class="big ' + cls(d.avg) + '" id="bigv">' + fmt(d.avg) + '%</div><div class="sub">' + d.count + ' звонков · цель 60%</div></div>' +
       (d.delta != null ? '<span class="pill ' + (d.delta >= 0 ? 'good' : 'bad') + '">' + (d.delta >= 0 ? '▲ +' : '▼ ') + fmt(Math.abs(d.delta)) + ' за неделю</span>' : '') + '</div>';
     h += '<div class="chart" id="chart"><div class="goal" style="bottom:78px" aria-hidden="true"></div><div class="cols">';
@@ -289,9 +301,27 @@
     });
     return h + '</svg>';
   }
-  function signalsCard(sg, compact) {
+  function sigBanner(d) {
+    var l = S.boss ? d.signals : d.sentSig && d.sentSig.list;
+    if (!l || !l.length) return '';
+    return '<button class="card sigban" id="gosig"><span class="sgd" aria-hidden="true"></span><span class="grow"><b>' + l.length + ' ' + plural(l.length, 'ошибка повторяется', 'ошибки повторяются', 'ошибок повторяются') + '</b><div class="sub" style="font-size:12px">' +
+      esc(l.map(function (x) { return x.name; }).slice(0, 3).join(', ')) + '</div></span><span class="chev" aria-hidden="true">›</span></button>';
+  }
+  function sigHtml(d) {
+    var sent = d.sentSig, h = '';
+    if (S.boss) {
+      var live = d.signals || [];
+      h += live.length ? signalsCard(live, false, 'Сейчас повторяется в последних звонках ' + d.name) : '<div class="card empty"><div class="emo">👏</div><h2>Повторяющихся ошибок нет</h2><div class="sub">В последних 5 звонках всё в порядке</div></div>';
+      if (live.length) h += '<button class="nudge" id="sigsend">📤 Отправить ' + esc(d.name) + '</button>';
+      h += '<div class="sub" style="font-size:12px;text-align:center;margin:10px 0 4px">' + (sent ? 'Последний раз отправлено ' + esc(sent.date) + (sent.by ? ' · ' + esc(sent.by) : '') : 'Ещё не отправляли') + '</div>';
+      return h;
+    }
+    if (!sent || !sent.list || !sent.list.length) return '<div class="card empty"><div class="emo">👏</div><h2>Сигналов пока нет</h2><div class="sub">Когда руководитель заметит повторяющиеся ошибки, они появятся здесь</div></div>';
+    return signalsCard(sent.list, false, 'От руководителя · ' + sent.date);
+  }
+  function signalsCard(sg, compact, sub) {
     if (!sg || !sg.length) return '';
-    var h = '<div class="card sig"><h2>⚠️ Обратите внимание</h2><div class="sub" style="font-size:12px;margin:-4px 0 6px">Эти ошибки повторяются в последних звонках</div>';
+    var h = '<div class="card sig"><h2>⚠️ Обратите внимание</h2><div class="sub" style="font-size:12px;margin:-4px 0 6px">' + esc(sub || 'Эти ошибки повторяются в последних звонках') + '</div>';
     sg.forEach(function (x) {
       var why = x.streak >= 3 ? 'не было ' + x.streak + ' ' + plural(x.streak, 'звонок', 'звонка', 'звонков') + ' подряд' : 'пропущено в ' + x.miss + ' из ' + x.of + ' последних звонков';
       h += '<div class="sgi ' + x.level + '"><span class="sgd" aria-hidden="true"></span><div class="grow"><div style="font-size:14px;font-weight:650">' + esc(x.name) + '</div><div class="sub" style="font-size:12px">' + why + ' · −' + x.w + ' баллов каждый раз</div>' +

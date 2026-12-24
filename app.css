@@ -94,3 +94,6 @@ svg.line .dt{font-size:9px;text-anchor:middle;fill:var(--hint)}
 .sgi.high{background:color-mix(in srgb,var(--bad) 12%,transparent)}
 .sgd{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none;background:var(--mid)}.sgi.high .sgd{background:var(--bad);animation:pulse 1.8s ease-in-out infinite}
 .sgt{font-size:13px;margin-top:6px;line-height:1.4}
+
+.sigban{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;cursor:pointer;color:var(--text);font:inherit;background:color-mix(in srgb,var(--bad) 10%,var(--card))}.sigban .sgd{background:var(--bad);margin-top:0;animation:pulse 1.8s ease-in-out infinite}.sigban b{font-size:14px}
+#sigsend{margin-top:0}
