@@ -19,7 +19,22 @@
   function cls(p) { return p >= 65 ? 'good' : p >= 55 ? 'mid' : 'bad'; }
   function col(p) { return p >= 65 ? 'var(--good)' : p >= 55 ? 'var(--mid)' : 'var(--bad)'; }
   function haptic(kind) { try { if (kind === 'sel') tg.HapticFeedback.selectionChanged(); else tg.HapticFeedback.impactOccurred(kind || 'light'); } catch (e) {} }
-  function show(h) { $('app').innerHTML = h; window.scrollTo(0, 0); hideTip(); }
+  function show(h) { $('app').innerHTML = h; window.scrollTo(0, 0); hideTip(); var fb = $('fsb'); if (fb) fb.onclick = toggleFs; }
+  function fsOk() { return tg && typeof tg.requestFullscreen === 'function' && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0'); }
+  function fsBtn() {
+    if (!fsOk()) return '';
+    var on = !!tg.isFullscreen;
+    return '<button class="fsb" id="fsb" aria-label="' + (on ? 'Выйти из полного экрана' : 'На весь экран') + '">' + (on
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>') + '</button>';
+  }
+  function toggleFs() {
+    haptic('light');
+    try {
+      if (tg.isFullscreen) { tg.exitFullscreen(); localStorage.setItem('bp_fs', '0'); }
+      else { tg.requestFullscreen(); localStorage.setItem('bp_fs', '1'); }
+    } catch (e) {}
+  }
   function navOff() { $('nav').hidden = true; }
   function fail(msg) { navOff(); setBack(null); show('<div class="msg">' + esc(msg) + '</div>'); }
   function skel() { return '<div class="wrap" style="padding-top:20px"><div class="sk" style="height:260px"></div><div class="tiles"><div class="sk" style="height:78px"></div><div class="sk" style="height:78px"></div><div class="sk" style="height:78px"></div></div><div class="sk" style="height:190px"></div></div>'; }
@@ -66,7 +81,7 @@
   // ---------- менеджер ----------
   function head(d) {
     return '<div class="top"><div class="av">' + esc(d.name.charAt(0)) + '</div><div class="grow"><h1>' + esc(d.name) +
-      '</h1><div class="sub">Качество звонков · этот месяц</div></div>' + (d.unread ? '<span class="badge">' + d.unread + ' нов.</span>' : '') + '</div>';
+      '</h1><div class="sub">Качество звонков</div></div>' + (d.unread ? '<span class="badge">' + d.unread + ' нов.</span>' : '') + fsBtn() + '</div>';
   }
   function renderMgr() {
     var d = S.home, h = head(d) + '<div class="wrap">';
@@ -167,7 +182,7 @@
 
   // ---------- команда (владелец / РОП) ----------
   function renderTeam() {
-    var d = S.team, h = '<div class="top"><div class="av">' + (d.role === 'rop' ? 'Р' : '★') + '</div><div class="grow"><h1>Команда</h1><div class="sub">Качество звонков · этот месяц</div></div></div><div class="wrap">';
+    var d = S.team, h = '<div class="top"><div class="av">' + (d.role === 'rop' ? 'Р' : '★') + '</div><div class="grow"><h1>Команда</h1><div class="sub">Качество звонков</div></div>' + fsBtn() + '</div><div class="wrap">';
     if (S.tab === 'team') {
       h += '<div class="kpi"><div><span class="sub">Средний</span><b class="' + (d.avg != null ? cls(d.avg) : '') + '">' + (d.avg != null ? fmt(d.avg) + '%' : '—') + '</b></div><div><span class="sub">Звонков</span><b>' + d.count + '</b></div>' +
         '<div><span class="sub">Разборы</span><b class="' + (d.fbOpen < d.fbAll ? 'bad' : 'good') + '">' + d.fbOpen + '/' + d.fbAll + '</b></div></div>';
@@ -268,6 +283,9 @@
   // ---------- старт ----------
   if (tg) {
     try { tg.ready(); tg.expand(); tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
+    try { if (localStorage.getItem('bp_fs') === '1' && fsOk()) tg.requestFullscreen(); } catch (e) {}
+    try { tg.onEvent('fullscreenChanged', function () { var b = $('fsb'); if (b) { var tmp = document.createElement('div'); tmp.innerHTML = fsBtn(); var nb = tmp.firstChild; nb.onclick = toggleFs; b.replaceWith(nb); } }); } catch (e) {}
+    try { tg.onEvent('fullscreenFailed', function () { alertMsg('Полноэкранный режим недоступен в этой версии Telegram. Обновите Telegram.'); }); } catch (e) {}
     var origBack = setBack;
     setBack = function (fn) { if (!fn && S.fbDone && tg.MainButton) { tg.MainButton.offClick(S.fbDone); tg.MainButton.hide(); S.fbDone = null; } origBack(fn); };
   }
