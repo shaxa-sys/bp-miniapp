@@ -70,3 +70,16 @@ details.pri summary{list-style:none;display:flex;align-items:center;gap:12px;pad
 @keyframes sh{to{background-position:-200% 0}}
 button:active{transform:scale(.98)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+.uhero{text-align:center;padding:20px 16px}.uhero .big{font-size:52px}
+.legend{display:flex;justify-content:center;gap:14px;margin-top:12px;font-size:12px;color:var(--hint)}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.a1 .age,.legend i.a1{background:#e0a21a}.a2 .age,.legend i.a2{background:#e0703a}.a3 .age,.legend i.a3{background:#d43a3a}
+.ugroup{padding:14px 16px 12px}.uhead{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.ucount{min-width:34px;height:34px;border-radius:17px;background:var(--bad-bg);color:var(--bad);font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;padding:0 10px}
+.uitem{display:flex;align-items:center;gap:12px;width:100%;border:0;border-top:1px solid var(--line);background:none;text-align:left;padding:11px 0;cursor:pointer;min-height:56px}
+.uitem[hidden]{display:none}.uitem .age{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 0%,transparent)}
+.a3 .age{animation:pulse 1.8s ease-in-out infinite}@keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(212,58,58,.45)}50%{box-shadow:0 0 0 6px rgba(212,58,58,0)}}
+.spill{font-size:12px;font-weight:750;border-radius:10px;padding:3px 8px;background:color-mix(in srgb,currentColor 12%,transparent)}
+.more{width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--link);font-size:14px;font-weight:600;padding:12px 0;cursor:pointer}
+.nudge{width:100%;margin-top:10px;height:44px;border:0;border-radius:12px;background:color-mix(in srgb,var(--btn) 12%,transparent);color:var(--btn);font-size:14px;font-weight:650;cursor:pointer}
+.nudge.done{background:var(--good-bg);color:var(--good);cursor:default}
+.empty{text-align:center;padding:36px 16px}.empty .emo{font-size:44px;margin-bottom:8px}

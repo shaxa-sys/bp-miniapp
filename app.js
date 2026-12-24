@@ -187,27 +187,61 @@
         h += '</div>';
       }
     } else {
-      h += '<div class="card"><h2>Не открытые разборы</h2>';
-      if (!d.unopened.length) h += '<div class="sub">Все разборы открыты ✓</div>';
-      d.unopened.forEach(function (f, i) {
-        h += '<div class="li' + (i ? '' : ' f') + '" style="cursor:default"><span class="dot n"></span><span class="grow"><div style="font-size:14px;font-weight:650">' + esc(f.name) + ' · звонок ' + esc(f.date) +
-          '</div><div class="sub" style="font-size:12px">' + (f.days ? 'ждёт ' + f.days + ' дн.' : 'отправлен сегодня') + '</div></span></div>';
-      });
-      h += '</div>';
+      h += unreadHtml(d);
     }
     show(h + '</div>');
     nav([['team', 'team', 'Команда'], ['unread', 'fb', 'Не открыто', d.unopened.length || '']]);
     setBack(null);
     requestAnimationFrame(function () { requestAnimationFrame(function () { Array.prototype.forEach.call(document.querySelectorAll('.track i'), function (x) { x.style.width = x.getAttribute('data-w') + '%'; }); }); });
     Array.prototype.forEach.call(document.querySelectorAll('.mg'), function (b) { b.onclick = function () { haptic('light'); S.as = b.getAttribute('data-m'); S.tab = 'home'; load(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.uitem'), function (b) { b.onclick = function () { haptic('light'); openFb(b.getAttribute('data-id'), b.getAttribute('data-m'), function () { S.tab = 'unread'; render(); }); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.more'), function (b) { b.onclick = function () { haptic('sel'); var g = b.getAttribute('data-g'); Array.prototype.forEach.call(document.querySelectorAll('.uitem[data-g="' + g + '"]'), function (x) { x.hidden = false; }); b.remove(); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('.nudge'), function (b) { b.onclick = function () {
+      if (b.disabled) return; b.disabled = true; b.innerHTML = 'Отправляю…'; haptic('medium');
+      var name = b.getAttribute('data-m');
+      api({ api: 'nudge', name: name }).then(function (r) {
+        b.innerHTML = r.none ? 'Всё открыто ✓' : '✓ Напомнили' + (r.sent ? ' (' + r.sent + ')' : ''); b.classList.add('done');
+        if (S.team && S.team.nudged.indexOf(name) < 0) S.team.nudged.push(name);
+        try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+      }).catch(function (e) { b.disabled = false; b.innerHTML = '🔔 Напомнить'; alertMsg(e.message); });
+    }; });
+  }
+
+  function alertMsg(t) { try { tg.showAlert(t); } catch (e) { alert(t); } }
+  function waitTxt(f) { return f.days >= 1 ? 'ждёт ' + f.days + ' дн.' : f.hours >= 1 ? 'ждёт ' + f.hours + ' ч' : 'только что'; }
+  function ageCls(f) { return f.days >= 3 ? 'a3' : f.days >= 1 ? 'a2' : 'a1'; }
+  function unreadHtml(d) {
+    var list = d.unopened || [];
+    if (!list.length) return '<div class="card empty"><div class="emo">🎉</div><h2>Все разборы открыты</h2><div class="sub">Менеджеры посмотрели всю обратную связь</div></div>';
+    var groups = {}, order = [];
+    list.forEach(function (f) { if (!groups[f.name]) { groups[f.name] = []; order.push(f.name); } groups[f.name].push(f); });
+    order.sort(function (a, b) { return groups[b].length - groups[a].length; });
+    var oldest = list.reduce(function (m, f) { return Math.max(m, f.days); }, 0);
+    var h = '<div class="card uhero"><div class="sub">Ждут просмотра</div><div class="big bad">' + list.length + '</div><div class="sub">' + order.length + ' ' + (order.length === 1 ? 'менеджер' : 'менеджера') + (oldest ? ' · самый старый ждёт ' + oldest + ' дн.' : '') + '</div>' +
+      '<div class="legend"><span><i class="a1"></i>сегодня</span><span><i class="a2"></i>1–2 дня</span><span><i class="a3"></i>3+ дня</span></div></div>';
+    order.forEach(function (name, gi) {
+      var g = groups[name], mgr = (d.managers || []).filter(function (x) { return x.name === name; })[0] || {};
+      var old = g.reduce(function (m, f) { return Math.max(m, f.days); }, 0);
+      var nudged = (d.nudged || []).indexOf(name) >= 0;
+      h += '<div class="card ugroup"><div class="uhead"><div class="av">' + esc(name.charAt(0)) + '</div><div class="grow"><div style="font-size:16px;font-weight:650">' + esc(name) + '</div><div class="sub" style="font-size:12px">' +
+        [mgr.fbAll ? 'открыто ' + mgr.fbOpen + ' из ' + mgr.fbAll : '', old ? 'самый старый ' + old + ' дн.' : 'всё свежее'].filter(Boolean).join(' · ') + '</div></div><span class="ucount">' + g.length + '</span></div>';
+      if (mgr.fbAll) h += '<div class="track" style="margin:2px 0 8px"><i data-w="' + Math.round(mgr.fbOpen / mgr.fbAll * 100) + '" style="background:var(--good)"></i></div>';
+      g.forEach(function (f, i) {
+        h += '<button class="uitem ' + ageCls(f) + '" data-id="' + esc(f.id) + '" data-m="' + esc(name) + '" data-g="' + gi + '"' + (i >= 4 ? ' hidden' : '') + '><span class="age"></span><span class="grow"><div style="font-size:14px;font-weight:600">Звонок ' + esc(f.date) + (f.phone ? ' <span class="sub" style="font-weight:400">· ' + esc(f.phone) + '</span>' : '') + '</div>' +
+          '<div class="sub" style="font-size:12px">' + waitTxt(f) + ' · отправлен ' + esc(f.sent || '') + '</div></span>' + (f.pct != null ? '<span class="spill ' + cls(f.pct) + '">' + f.pct + '%</span>' : '') + '<span class="chev" aria-hidden="true">›</span></button>';
+      });
+      if (g.length > 4) h += '<button class="more" data-g="' + gi + '">Показать ещё ' + (g.length - 4) + '</button>';
+      h += '<button class="nudge' + (nudged ? ' done' : '') + '" data-m="' + esc(name) + '"' + (nudged ? ' disabled' : '') + '>' + (nudged ? '✓ Напомнили недавно' : '🔔 Напомнить') + '</button></div>';
+    });
+    return h;
   }
 
   // ---------- разбор звонка ----------
-  function openFb(id) {
+  function openFb(id, asName, ret) {
     navOff(); show(skel());
-    var back = function () { S.tab = 'fb'; load(); };
+    var back = ret || function () { S.tab = 'fb'; load(); };
     setBack(back);
-    api({ api: 'fb', id: id, as: S.as }).then(function (f) {
+    api({ api: 'fb', id: id, as: asName || S.as }).then(function (f) {
       var c = col(f.pct);
       var h = '<div class="top"><div class="grow"><h1 style="font-size:16px">Разбор звонка · ' + esc(f.date) + '</h1><div class="sub" style="font-size:12px">' + esc(f.phone) + (f.type ? ' · ' + esc(f.type) : '') + '</div></div></div><div class="wrap">';
       h += '<div class="card" style="display:flex;align-items:center;gap:18px"><div class="ring" style="background:conic-gradient(' + c + ' 0 ' + f.pct + '%,var(--track) ' + f.pct + '% 100%)"><div><b style="font-size:22px">' + f.pct + '%</b><span class="sub" style="font-size:11px">' + f.total + '/250</span></div></div>' +
