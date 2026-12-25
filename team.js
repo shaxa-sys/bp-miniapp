@@ -108,12 +108,14 @@
     } else {
       var n = S.team.managers.length;
       h = header('Команда', n + ' ' + pl(n, 'менеджер', 'менеджера', 'менеджеров') + ' · обновлено ' + pad(T.at.getHours()) + ':' + pad(T.at.getMinutes()), S.team.role === 'rop' ? 'Р' : '★') + '<div class="wrap" data-bpt="1">';
-      if (S.tab === 'cmp') h += cmpHtml(D);
+      if (S.tab === 'adm' && isAdm()) h += admHtml();
+      else if (S.tab === 'cmp') h += cmpHtml(D);
       else if (S.tab === 'unread') h += B.unreadHtml(S.team);
       else h += overHtml(D);
       B.show(h + '</div>');
-      B.nav([['team', 'team', 'Обзор'], ['cmp', 'cmp', 'Сравнение'], ['unread', 'fb', 'Не открыто', (S.team.unopened || []).length || '']]);
+      B.nav([['team', 'team', 'Обзор'], ['cmp', 'cmp', 'Сравнение'], ['unread', 'fb', 'Не открыто', (S.team.unopened || []).length || '']].concat(isAdm() ? [['adm', 'adm', 'Управление']] : []));
       if (S.tab === 'unread') B.bindUnread();
+      if (S.tab === 'adm' && isAdm()) bindAdm();
     }
     var w = document.querySelector('.wrap');
     if (w && T.anim) { w.classList.add('pg-' + T.anim); }
@@ -647,6 +649,65 @@
     }, tr);
   }
 
+  // ---------- УПРАВЛЕНИЕ (владелец и админ) ----------
+  function isAdm() { return !!(window.BP && BP.S.team && BP.S.team.role === 'owner'); }
+  function admHtml() {
+    var u = T.users;
+    if (!u) {
+      if (!T.usersLoading) loadUsers();
+      return '<div class="card"><div class="sk" style="height:22px;width:50%;margin-bottom:14px"></div><div class="sk" style="height:56px;margin-bottom:8px"></div><div class="sk" style="height:56px;margin-bottom:8px"></div><div class="sk" style="height:56px"></div></div>';
+    }
+    if (u.error) return '<div class="card msg">' + esc(u.error) + '</div>';
+    var h = '<div class="card admi"><div class="sub" style="font-size:12.5px;line-height:1.5">❌ <b>Удалить</b> — перестанет получать разборы и не откроет приложение; если снова нажмёт Start, придёт запрос.<br>🚫 <b>Заблокировать</b> — бот полностью игнорирует этого человека.<br><i>История звонков и оценки сохраняются.</i></div></div>';
+    h += '<div class="card"><div class="hh"><h2>Менеджеры в боте</h2><span class="cnt2 n">' + u.staff.length + '</span></div>';
+    if (!u.staff.length) h += '<div class="sub">Пока никого</div>';
+    u.staff.forEach(function (x) {
+      var test = x.name === 'Тест';
+      h += '<div class="urow"><span class="av sm' + (test ? ' t' : '') + '">' + esc(test ? '🧪' : x.name.charAt(0)) + '</span><span class="grow"><span class="nm">' + esc(x.name) + ' ' + (x.lang === 'uz' ? '🇺🇿' : '🇷🇺') + '</span><span class="sub">' + esc(x.tg || x.id) + '</span></span>' +
+        '<button class="ub del" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" data-m="del">Удалить</button><button class="ub blk" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" data-m="block">🚫</button></div>';
+    });
+    h += '</div>';
+    if (u.blocked.length) {
+      h += '<div class="card"><div class="hh"><h2>Заблокированы</h2><span class="cnt2">' + u.blocked.length + '</span></div>';
+      u.blocked.forEach(function (x) {
+        h += '<div class="urow"><span class="av sm b">🚫</span><span class="grow"><span class="nm">' + esc(x.name) + '</span><span class="sub">' + esc(x.tg || x.id) + (x.at ? ' · с ' + esc(x.at) : '') + '</span></span><button class="ub unb" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" data-m="unblock">Разблокировать</button></div>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="card"><h2>Админы и РОП</h2>' + u.admins.map(function (a) { return '<div class="urow"><span class="av sm">' + (a.owner ? '👑' : '★') + '</span><span class="grow"><span class="nm">' + esc(a.tg) + '</span><span class="sub">' + (a.owner ? 'владелец' : 'админ') + (a.id === u.me ? ' · это вы' : '') + '</span></span></div>'; }).join('') +
+      u.rops.map(function (r) { return '<div class="urow"><span class="av sm">Р</span><span class="grow"><span class="nm">' + esc(r.tg) + '</span><span class="sub">РОП · видит отчёты</span></span></div>'; }).join('') +
+      '<div class="sub cnote">Админов и РОП ' + (u.owner ? 'меняют в боте: «👥 Пользователи».' : 'может менять только владелец.') + '</div></div>';
+    if (T.admMsg) { h += '<div class="admmsg">' + T.admMsg + '</div>'; T.admMsg = ''; }
+    return h;
+  }
+  function loadUsers() {
+    T.usersLoading = true;
+    B.api({ api: 'users' }).then(function (r) { T.users = r; }).catch(function (e) { T.users = { error: e.message }; })
+      .then(function () { T.usersLoading = false; if (B.S.tab === 'adm' && !T.page.length) { var y = window.scrollY; render(); window.scrollTo(0, y); } });
+  }
+  function askConfirm(text, cb) {
+    var tg = B.tg;
+    try { if (tg && tg.showConfirm && tg.isVersionAtLeast && tg.isVersionAtLeast('6.2')) return tg.showConfirm(text, cb); } catch (e) {}
+    cb(window.confirm(text));
+  }
+  function bindAdm() {
+    on('.ub[data-m]', function (b) {
+      var mode = b.getAttribute('data-m'), name = b.getAttribute('data-n'), id = b.getAttribute('data-id');
+      var q = mode === 'block' ? 'Заблокировать: ' + name + '? Бот перестанет отвечать этому человеку и присылать от него запросы.' : mode === 'del' ? 'Удалить из бота: ' + name + '? Разборы больше не будут приходить.' : 'Разблокировать: ' + name + '?';
+      B.haptic('medium');
+      askConfirm(q, function (ok) {
+        if (!ok) return;
+        b.disabled = true; b.textContent = '…';
+        B.api({ api: 'kick', id: id, mode: mode }).then(function (r) {
+          T.users = r;
+          T.admMsg = (mode === 'block' ? '🚫 Заблокировано: ' + esc(name) : mode === 'del' ? '❌ Удалено из бота: ' + esc(name) : '↩️ Разблокировано: ' + esc(name));
+          try { B.tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+          var y = window.scrollY; render(); window.scrollTo(0, y);
+        }).catch(function (e) { b.disabled = false; b.textContent = mode === 'block' ? '🚫' : mode === 'del' ? 'Удалить' : 'Разблокировать'; B.alertMsg(e.message); });
+      });
+    });
+  }
+
   // ---------- свайп между вкладками ----------
   var sx = 0, sy = 0, sOk = false;
   document.addEventListener('touchstart', function (e) {
@@ -658,7 +719,7 @@
     if (!sOk || !document.querySelector('.wrap[data-bpt]')) return;
     var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) < 70 || Math.abs(dy) > 45) return;
-    var tabs = ['team', 'cmp', 'unread'], i = tabs.indexOf(B.S.tab), j = i + (dx < 0 ? 1 : -1);
+    var tabs = ['team', 'cmp', 'unread'].concat(isAdm() ? ['adm'] : []), i = tabs.indexOf(B.S.tab), j = i + (dx < 0 ? 1 : -1);
     if (i < 0 || j < 0 || j >= tabs.length) return;
     B.S.tab = tabs[j]; T.anim = dx < 0 ? 'in' : 'back'; B.haptic('sel'); render();
   }, { passive: true });

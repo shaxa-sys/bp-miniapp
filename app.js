@@ -9,6 +9,7 @@
   var ICON = {
     home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
     fb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z"/></svg>',
+    adm: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5 1.4 0 2.6.3 3.6 1"/><circle cx="18" cy="17" r="2.2"/><path d="M18 12.8v1.6M18 19.6v1.6M21.6 17H20M16 17h-1.6M20.6 14.4l-1.1 1.1M16.5 18.5l-1.1 1.1M20.6 19.6l-1.1-1.1M16.5 15.5l-1.1-1.1"/></svg>',
     cmp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
     sig: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></svg>',
     calls: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-3 2a11 11 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
@@ -73,7 +74,7 @@
     if (S.fbDone && tg && tg.MainButton) { tg.MainButton.offClick(S.fbDone); tg.MainButton.hide(); S.fbDone = null; }
     show(skel());
     api({ api: 'home', as: S.as }).then(function (d) {
-      if (d.team) { S.team = d; S.boss = true; S.home = null; if (['team', 'cmp', 'unread'].indexOf(S.tab) < 0) S.tab = 'team'; }
+      if (d.team) { S.team = d; S.boss = true; S.home = null; if (['team', 'cmp', 'unread', 'adm'].indexOf(S.tab) < 0 || (S.tab === 'adm' && d.role !== 'owner')) S.tab = 'team'; }
       else { S.home = d; S.boss = !!d.canPick; if (['home', 'fb', 'sig'].indexOf(S.tab) < 0) S.tab = 'home'; }
       render();
     }).catch(function (e) { fail(e.message || 'Не удалось загрузить данные'); });
