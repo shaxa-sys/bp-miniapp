@@ -663,7 +663,7 @@
     if (!u.staff.length) h += '<div class="sub">Пока никого</div>';
     u.staff.forEach(function (x) {
       var test = x.name === 'Тест';
-      h += '<div class="urow"><span class="av sm' + (test ? ' t' : '') + '">' + esc(test ? '🧪' : x.name.charAt(0)) + '</span><span class="grow"><span class="nm">' + esc(x.name) + ' ' + (x.lang === 'uz' ? '🇺🇿' : '🇷🇺') + '</span><span class="sub">' + esc(x.tg || x.id) + '</span></span>' +
+      h += '<div class="urow"><span class="av sm' + (test ? ' t' : '') + '">' + esc(test ? '🧪' : x.name.charAt(0)) + '</span><span class="grow"><span class="nm">' + esc(x.name) + '</span><span class="sub">' + esc(x.tg || x.id) + '</span></span>' +
         '<button class="ub del" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" data-m="del">Удалить</button><button class="ub blk" data-id="' + esc(x.id) + '" data-n="' + esc(x.name) + '" data-m="block">🚫</button></div>';
     });
     h += '</div>';
